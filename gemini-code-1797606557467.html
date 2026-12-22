@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DOUXARDÉ × AZZARDO — Freies 3D-Raumstudio (Drag & Drop)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    :root {
+      --bg: #0c0c0f;
+      --panel: #131317;
+      --card: #1b1b21;
+      --border: #2a2a33;
+      --gold: #d4af6a;
+      --gold-soft: rgba(212, 175, 106, 0.16);
+      --text: #f3f1ed;
+      --muted: #98938a;
+      --danger: #d65a5a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%; width: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      font-size: 12px;
+    }
+    .app {
+      display: grid;
+      grid-template-columns: 330px 1fr 300px;
+      grid-template-rows: 56px 1fr;
+      height: 100vh; width: 100vw;
+    }
+
+    header {
+      grid-column: 1 / -1;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px;
+      background: #08080a;
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .mark {
+      width: 28px; height: 28px; border: 1.5px solid var(--gold);
+      display: grid; place-items: center; color: var(--gold);
+      font-weight: 700; font-size: 11px; letter-spacing: 0.08em;
+    }
+    .brand h1 { font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600; }
+    .brand h1 span { color: var(--gold); font-weight: 400; }
+    .brand small { display: block; font-size: 10px; color: var(--muted); letter-spacing: 0.08em; }
+
+    .hdr-controls { display: flex; gap: 8px; align-items: center; }
+    .seg {
+      display: flex; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 6px; padding: 2px;
+    }
+    .seg button {
+      background: transparent; border: none; color: var(--muted);
+      padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 11px;
+    }
+    .seg button.active { background: var(--gold); color: #0d0d0f; font-weight: 600; }
+
+    aside {
+      background: var(--panel); border-right: 1px solid var(--border);
+      overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    aside.right { border-right: none; border-left: 1px solid var(--border); }
+
+    .tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
+      background: #09090b; padding: 3px; border-radius: 6px; border: 1px solid var(--border);
+    }
+    .tab-btn {
+      background: transparent; border: none; color: var(--muted);
+      padding: 7px 4px; border-radius: 4px; cursor: pointer; font-size: 11px;
+    }
+    .tab-btn.active { background: var(--gold-soft); color: var(--gold); font-weight: 600; }
+    .pane { display: none; flex-direction: column; gap: 10px; }
+    .pane.active { display: flex; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 11px;
+    }
+    .card-title {
+      font-size: 10px; letter-spacing: 0.13em; text-transform: uppercase;
+      color: var(--gold); margin-bottom: 8px; display: flex; justify-content: space-between;
+    }
+
+    label { display: flex; justify-content: space-between; font-size: 11px; color: #d7d3ca; margin-bottom: 4px; }
+    label span.val { color: var(--gold); font-variant-numeric: tabular-nums; }
+    select, input[type="range"] { width: 100%; }
+    select {
+      background: #0c0c0f; border: 1px solid var(--border); color: var(--text);
+      padding: 6px 8px; border-radius: 5px; font-size: 11px; margin-bottom: 8px; outline: none;
+    }
+    select:focus { border-color: var(--gold); }
+    input[type="range"] { accent-color: var(--gold); margin-bottom: 8px; cursor: pointer; }
+
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .add-btn {
+      background: #0e0e12; border: 1px solid var(--border); color: var(--text);
+      padding: 8px 7px; border-radius: 6px; cursor: pointer; text-align: left;
+      font-size: 11px; line-height: 1.25; transition: 0.18s;
+    }
+    .add-btn small { display: block; color: var(--muted); font-size: 9.5px; margin-top: 2px; }
+    .add-btn:hover { border-color: var(--gold); background: var(--gold-soft); }
+
+    .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 8px; }
+    .swatch {
+      height: 24px; border-radius: 4px; border: 2px solid transparent; cursor: pointer;
+    }
+    .swatch.active { border-color: var(--gold); box-shadow: 0 0 0 1px #000 inset; }
+
+    .toggle { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 11px; }
+    .toggle input { accent-color: var(--gold); width: 14px; height: 14px; cursor: pointer; }
+
+    .viewport { position: relative; background: #0a0a0d; overflow: hidden; }
+    #canvas-wrap { width: 100%; height: 100%; }
+
+    .hud {
+      position: absolute; top: 12px; left: 12px; display: flex; gap: 7px; pointer-events: none; flex-wrap: wrap;
+    }
+    .badge {
+      background: rgba(12, 12, 15, 0.82); border: 1px solid rgba(212, 175, 106, 0.35);
+      backdrop-filter: blur(8px); padding: 5px 9px; border-radius: 5px; font-size: 11px;
+    }
+    .badge strong { color: var(--gold); }
+
+    .hint-bar {
+      position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+      background: rgba(12, 12, 15, 0.86); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 7px; font-size: 11px; color: var(--muted);
+      white-space: nowrap;
+    }
+    .hint-bar b { color: var(--gold); }
+
+    .bom-item {
+      display: flex; justify-content: space-between; gap: 6px;
+      padding: 6px 8px; background: #0d0d10; border: 1px solid var(--border);
+      border-radius: 5px; font-size: 11px; margin-bottom: 5px;
+    }
+    .bom-item small { display: block; color: var(--muted); font-size: 9.5px; }
+    .bom-item .qty { color: var(--gold); font-weight: 600; white-space: nowrap; }
+
+    .btn-primary {
+      width: 100%; background: var(--gold); color: #0c0c0f; border: none;
+      padding: 9px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 11.5px;
+    }
+    .btn-primary:hover { background: #e3c280; }
+    .btn-danger {
+      width: 100%; background: transparent; color: var(--danger);
+      border: 1px solid var(--danger); padding: 7px; border-radius: 5px; cursor: pointer; font-size: 11px;
+    }
+    .btn-danger:hover { background: rgba(214, 90, 90, 0.14); }
+    .btn-outline {
+      width: 100%; background: transparent; color: var(--gold);
+      border: 1px solid var(--gold); padding: 7px; border-radius: 5px; cursor: pointer; font-size: 11px;
+      margin-top: 5px;
+    }
+
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; background: var(--gold); color: #0c0c0f;
+      padding: 8px 13px; border-radius: 6px; font-weight: 600; font-size: 11.5px;
+      opacity: 0; pointer-events: none; transition: 0.25s; z-index: 99;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="mark">DD</div>
+        <div>
+          <h1>DOUXARDÉ <span>× AZZARDO</span></h1>
+          <small>Freies 3D-Raumstudio · Drag &amp; Drop · PBR-Texturen</small>
+        </div>
+      </div>
+      <div class="hdr-controls">
+        <div class="seg" id="time-modes">
+          <button data-mode="day">Tag</button>
+          <button data-mode="dusk" class="active">Dämmerung</button>
+          <button data-mode="night">Nacht</button>
+        </div>
+        <div class="seg">
+          <button id="btn-snap" class="active" title="5cm Einrast-Raster">Snap ON</button>
+          <button id="btn-reset-cam">Kamera</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Linkes Panel -->
+    <aside>
+      <div class="card">
+        <div class="card-title">Raumsituation (Vorlage laden)</div>
+        <div class="btn-grid" id="room-presets">
+          <button class="add-btn" data-room="tv">Wohnzimmer TV<small>Altay + Stein + LED</small></button>
+          <button class="add-btn" data-room="lobby">Empfangshalle<small>Lobby + Tresen + Licht</small></button>
+          <button class="add-btn" data-room="entry">Eingang &amp; Tür<small>Spiegel + Lamellen</small></button>
+          <button class="add-btn" data-room="geometrika">Geometrika 3D<small>Mehrschicht-Halo</small></button>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="add">Module</button>
+        <button class="tab-btn" data-tab="room">Boden &amp; Leiste</button>
+        <button class="tab-btn" data-tab="light">Licht 48V</button>
+      </div>
+
+      <!-- TAB: Module hinzufügen (Drag & Drop) -->
+      <div class="pane active" id="tab-add">
+        <div class="card">
+          <div class="card-title">ALTAY Lamellen (18×110 mm)</div>
+          <div class="btn-grid">
+            <button class="add-btn" data-add="slat_plain">+ Lamellen-Feld<small>ohne Akzent-LED</small></button>
+            <button class="add-btn" data-add="slat_led">+ Lamellen + LED<small>mit vertikalen Fugen</small></button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">3D-Wandelemente &amp; Steinoptik</div>
+          <div class="btn-grid">
+            <button class="add-btn" data-add="stone">+ 3D-Fels / Stein<small>feines Relief-Mesh</small></button>
+            <button class="add-btn" data-add="geometrika">+ Geometrika 3D<small>mit 3000K-Halo</small></button>
+            <button class="add-btn" data-add="arch">+ Rundbogen-3D<small>Kapsel-Element</small></button>
+            <button class="add-btn" data-add="concrete">+ Beton-Platte<small>gespachtelte Optik</small></button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Türen, Möbel &amp; AZZARDO Licht</div>
+          <div class="btn-grid">
+            <button class="add-btn" data-add="door">+ Eingangstür<small>inkl. Zarge &amp; Griff</small></button>
+            <button class="add-btn" data-add="mirror">+ LED-Rundspiegel<small>warmweißer Kranz</small></button>
+            <button class="add-btn" data-add="lowboard">+ TV-Lowboard<small>Boden-Element</small></button>
+            <button class="add-btn" data-add="counter">+ Empfangstresen<small>Lobby-Modul</small></button>
+            <button class="add-btn" data-add="tv">+ TV-Screen<small>mit Hintergrund-LED</small></button>
+            <button class="add-btn" data-add="plant">+ Kunstpflanze<small>Monstera im Topf</small></button>
+            <button class="add-btn" data-add="cora">+ Sigma Cora 8W<small>Metallscheibe + Halo</small></button>
+            <button class="add-btn" data-add="pendant">+ Birma Pendant<small>Elox. Zylinder</small></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: Boden & Leisten -->
+      <div class="pane" id="tab-room">
+        <div class="card">
+          <div class="card-title">Raummaße</div>
+          <label>Raumbreite <span class="val" id="v-rw">5,20 m</span></label>
+          <input type="range" id="room-w" min="3.4" max="8.0" step="0.2" value="5.2" />
+          <label>Raumhöhe <span class="val" id="v-rh">2,80 m</span></label>
+          <input type="range" id="room-h" min="2.4" max="3.8" step="0.1" value="2.8" />
+        </div>
+
+        <div class="card">
+          <div class="card-title">Klick-Vinylboden (Dielen-Struktur)</div>
+          <select id="vinyl-type">
+            <option value="oak_light">Klick-Vinyl Eiche Hell</option>
+            <option value="oak_natural">Klick-Vinyl Eiche Natur / Honig</option>
+            <option value="walnut">Klick-Vinyl Räuchereiche / Nussbaum</option>
+            <option value="slate">Klick-Vinyl Beton / Schiefer Großformat</option>
+          </select>
+        </div>
+
+        <div class="card">
+          <div class="card-title">LED-Fußleiste / Zierleiste (konfigurierbar)</div>
+          <select id="base-style">
+            <option value="bogazici">BOĞAZİÇİ (modern, Schattenfuge)</option>
+            <option value="anatolia">ANATOLIA (klassisch geschwungen)</option>
+            <option value="fulya">FULYA (doppelt abgestuft)</option>
+          </select>
+          <select id="base-color">
+            <option value="#f0eee9">Reinweiß Matt</option>
+            <option value="#232428">Anthrazit Matt</option>
+            <option value="#9b7047">Teak / Holzoptik</option>
+            <option value="#7d7b76">Kava-Gri (Greige)</option>
+          </select>
+          <label>Profilhöhe <span class="val" id="v-bh">120 mm</span></label>
+          <input type="range" id="base-height" min="60" max="160" step="10" value="120" />
+          <div class="toggle">
+            <span>Indirekte LED-Lichtleiste oben</span>
+            <input type="checkbox" id="base-led-on" checked />
+          </div>
+          <label>LED-Leiste Intensität <span class="val" id="v-bi">90%</span></label>
+          <input type="range" id="base-led-int" min="0" max="100" value="90" />
+        </div>
+      </div>
+
+      <!-- TAB: Licht 48V -->
+      <div class="pane" id="tab-light">
+        <div class="card">
+          <div class="card-title">AZZARDO 48V-Lichtschiene (Decke)</div>
+          <div class="toggle">
+            <span>48V-Schiene aktiv</span>
+            <input type="checkbox" id="track-on" checked />
+          </div>
+          <select id="track-type">
+            <option value="sigma">Sigma Track Magnetic (48V Indoor)</option>
+            <option value="ip65">Track IP65 (Outdoor · Ferna + Sami D12)</option>
+          </select>
+          <select id="metal-finish">
+            <option value="gold">Gold gebürstet</option>
+            <option value="titan">Titan / Anthrazit</option>
+            <option value="bronze">Bronze</option>
+            <option value="black">Schwarz matt</option>
+          </select>
+          <label>Farbtemperatur (CRI ≥ 90) <span class="val" id="v-kelvin">3000 K</span></label>
+          <input type="range" id="kelvin" min="3000" max="6000" step="100" value="3000" />
+          <label>Kreis 1: LED-Linie &amp; Halo <span class="val" id="v-d1">90%</span></label>
+          <input type="range" id="dim1" min="0" max="100" value="90" />
+          <label>Kreis 2: Spots &amp; Kugeln <span class="val" id="v-d2">85%</span></label>
+          <input type="range" id="dim2" min="0" max="100" value="85" />
+        </div>
+      </div>
+    </aside>
+
+    <!-- 3D Viewport -->
+    <main class="viewport">
+      <div id="canvas-wrap"></div>
+      <div class="hud">
+        <div class="badge">Raum: <strong id="hud-room">Wohnzimmer TV</strong></div>
+        <div class="badge">Ausgewählt: <strong id="hud-sel">Keines</strong></div>
+        <div class="badge">Licht: <strong id="hud-light">3000 K</strong></div>
+      </div>
+      <div class="hint-bar">
+        <b>Klick &amp; Ziehen</b> auf Objekt = verschieben (Drag &amp; Drop) · <b>Hintergrund ziehen</b> = Kamera drehen · <b>Mausrad</b> = Zoom
+      </div>
+    </main>
+
+    <!-- Rechtes Panel: Inspektor & Stückliste -->
+    <aside class="right">
+      <div class="card" id="inspector">
+        <div class="card-title">Ausgewähltes Element</div>
+        <div id="insp-empty" style="color:var(--muted);font-size:11px;">
+          Klicke ein beliebiges Objekt in der 3D-Szene an, um es per Drag &amp; Drop zu verschieben, zu färben oder zu skalieren.
+        </div>
+        <div id="insp-controls" style="display:none;">
+          <label>Farbe / Dekor (Original-Palette)</label>
+          <div class="swatches" id="sel-swatches"></div>
+
+          <label>Breite / Skalierung X <span class="val" id="v-sx">100%</span></label>
+          <input type="range" id="sel-sx" min="0.4" max="2.4" step="0.05" value="1" />
+
+          <label>Höhe / Skalierung Y <span class="val" id="v-sy">100%</span></label>
+          <input type="range" id="sel-sy" min="0.4" max="2.2" step="0.05" value="1" />
+
+          <label>Drehung (Y-Achse) <span class="val" id="v-ry">0°</span></label>
+          <input type="range" id="sel-ry" min="-180" max="180" step="5" value="0" />
+
+          <div class="toggle" id="sel-led-row" style="display:none;">
+            <span>Akzent-LED aktiv</span>
+            <input type="checkbox" id="sel-led" />
+          </div>
+
+          <button class="btn-outline" id="btn-dup" style="margin-bottom:5px;">Duplizieren</button>
+          <button class="btn-danger" id="btn-del">Element löschen</button>
+        </div>
+      </div>
+
+      <div class="card" style="flex:1;display:flex;flex-direction:column;">
+        <div class="card-title">Live B2B-Stückliste</div>
+        <div id="bom-list" style="flex:1;overflow-y:auto;"></div>
+        <button class="btn-primary" id="btn-copy" style="margin-top:8px;">Stückliste kopieren</button>
+      </div>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast">Kopiert!</div>
+
+  <script>
+    // ---------- ORIGINAL-FARBPALETTE AUS DEN QUELLEN ----------
+    const ALTAY_COLORS = [
+      { name: 'Nussbaum Dunkel', hex: '#5d3f2b', type: 'wood' },
+      { name: 'Eiche / Teak Natur', hex: '#b68352', type: 'wood' },
+      { name: 'Salbeigrün (Su Yeşili)', hex: '#889485', type: 'matte' },
+      { name: 'Greige / Kava-Gri', hex: '#8f8b83', type: 'matte' },
+      { name: 'Creme / Butter', hex: '#e8e2d2', type: 'matte' },
+      { name: 'Hellgrau / Nebel', hex: '#c5cbd1', type: 'matte' },
+      { name: 'Taubengrau', hex: '#6c7276', type: 'matte' },
+      { name: 'Reinweiß Matt', hex: '#f1f0ec', type: 'matte' },
+      { name: 'Anthrazit Soft-Touch', hex: '#2a2d31', type: 'matte' },
+      { name: 'Petrolblau', hex: '#215f7a', type: 'matte' },
+      { name: 'Bordeaux / Pflaume', hex: '#612535', type: 'matte' },
+      { name: 'Sichtbeton Grau', hex: '#94979c', type: 'concrete' }
+    ];
+
+    const METALS = {
+      gold:   { hex: 0xd4af6a, metal: 0.92, rough: 0.24 },
+      titan:  { hex: 0x5c5e63, metal: 0.88, rough: 0.28 },
+      bronze: { hex: 0x8b6242, metal: 0.90, rough: 0.26 },
+      black:  { hex: 0x1d1e22, metal: 0.72, rough: 0.36 }
+    };
+
+    const state = {
+      roomName: 'Wohnzimmer TV',
+      roomW: 5.2,
+      roomH: 2.8,
+      vinylType: 'oak_light',
+      baseStyle: 'bogazici',
+      baseColor: '#f0eee9',
+      baseHeight: 0.12,
+      baseLedOn: true,
+      baseLedInt: 0.9,
+      trackOn: true,
+      trackType: 'sigma',
+      metalFinish: 'gold',
+      kelvin: 3000,
+      dim1: 0.9,
+      dim2: 0.85,
+      timeMode: 'dusk',
+      snap: true
+    };
+
+    // ---------- PROZEDURALE TEXTUREN ----------
+    function makeWoodTex(hex, vertical = true) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = hex; ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 180; i++) {
+        const p = Math.random() * 512, w = 1 + Math.random() * 4;
+        ctx.fillStyle = `rgba(0,0,0,${0.04 + Math.random() * 0.15})`;
+        if (vertical) ctx.fillRect(p, 0, w, 512); else ctx.fillRect(0, p, 512, w);
+      }
+      for (let i = 0; i < 55; i++) {
+        const p = Math.random() * 512;
+        ctx.fillStyle = `rgba(255,235,205,${0.03 + Math.random() * 0.06})`;
+        if (vertical) ctx.fillRect(p, 0, 2, 512); else ctx.fillRect(0, p, 512, 2);
+      }
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+    }
+
+    function makeVinylTex(type) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      if (type === 'slate') {
+        ctx.fillStyle = '#3b3e44'; ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 700; i++) {
+          const x = Math.random()*512, y = Math.random()*512, r = 8+Math.random()*30;
+          ctx.fillStyle = `rgba(255,255,255,${Math.random()*0.025})`;
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 3;
+        ctx.strokeRect(0, 0, 256, 256); ctx.strokeRect(256, 0, 256, 256);
+        ctx.strokeRect(0, 256, 256, 256); ctx.strokeRect(256, 256, 256, 256);
+      } else {
+        const base = type === 'oak_light' ? '#c6a57e' : type === 'oak_natural' ? '#a67a4e' : '#573c29';
+        ctx.fillStyle = base; ctx.fillRect(0, 0, 512, 512);
+        const rows = 4, rh = 512 / rows;
+        for (let r = 0; r < rows; r++) {
+          const y0 = r * rh;
+          // slight plank tone variation
+          ctx.fillStyle = `rgba(${Math.random()>0.5?255:0},${Math.random()>0.5?255:0},${Math.random()>0.5?255:0},${0.02+Math.random()*0.04})`;
+          ctx.fillRect(0, y0, 512, rh);
+          // wood grain
+          for (let g = 0; g < 35; g++) {
+            ctx.fillStyle = `rgba(0,0,0,${0.03+Math.random()*0.09})`;
+            ctx.fillRect(0, y0 + Math.random()*rh, 512, 1 + Math.random()*2);
+          }
+          // bevel groove
+          ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, y0, 512, 3);
+          const joint = (r % 2 === 0 ? 180 : 340);
+          ctx.fillRect(joint, y0, 3, rh);
+        }
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(3, 2);
+      return t;
+    }
+
+    function makeConcreteTex(hex = '#9a9c9f') {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = hex; ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 1000; i++) {
+        const x = Math.random()*512, y = Math.random()*512, r = 5+Math.random()*30;
+        const v = Math.random() > 0.5 ? 255 : 0;
+        ctx.fillStyle = `rgba(${v},${v},${v},${0.015+Math.random()*0.035})`;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill();
+      }
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+    }
+
+    // Feines 3D-Fels-/Steinoptik-Mesh (echte Höhenverformung)
+    function createFineStoneGeometry(w, h, dBase) {
+      const geo = new THREE.PlaneGeometry(w, h, 44, 56);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i);
+        // multi-octave ridge noise
+        const n1 = Math.sin(x * 7.1 + y * 3.4) * Math.cos(y * 6.2 - x * 2.1);
+        const n2 = Math.sin(x * 16.3 - y * 11.7) * 0.45;
+        const n3 = Math.cos(x * 29.0 + y * 23.0) * 0.2;
+        const ridge = Math.abs(n1 + n2) * 0.055 + n3 * 0.018;
+        pos.setZ(i, dBase + ridge);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function kelvinToColor(k) {
+      const t = (k - 3000) / 3000;
+      return new THREE.Color(0xffcfa0).lerp(new THREE.Color(0xf4f8ff), t);
+    }
+
+    // ---------- THREE.JS SCENE ----------
+    const wrap = document.getElementById('canvas-wrap');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0d0e12);
+    scene.fog = new THREE.Fog(0x0d0e12, 10, 24);
+
+    const camera = new THREE.PerspectiveCamera(42, wrap.clientWidth / wrap.clientHeight, 0.1, 60);
+    camera.position.set(2.9, 1.9, 5.6);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    wrap.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 1.25, 0);
+    controls.enableDamping = true;
+    controls.maxPolarAngle = Math.PI / 2 - 0.02;
+    controls.minDistance = 1.8;
+    controls.maxDistance = 13.0;
+
+    const hemi = new THREE.HemisphereLight(0xdde4f2, 0x22201c, 0.35);
+    const dir = new THREE.DirectionalLight(0xfff4e2, 0.55);
+    dir.position.set(4, 6.5, 5);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(1024, 1024);
+    scene.add(hemi, dir);
+
+    const shellGroup = new THREE.Group();
+    const trackGroup = new THREE.Group();
+    const itemsGroup = new THREE.Group();
+    scene.add(shellGroup, trackGroup, itemsGroup);
+
+    let items = []; // { id, type, label, group, dragMode: 'wall'|'floor', color, colorType, hasLed, ledOn }
+    let selected = null;
+
+    // Selection Highlight Box
+    const selBox = new THREE.BoxHelper(new THREE.Object3D(), 0xd4af6a);
+    selBox.visible = false;
+    scene.add(selBox);
+
+    function clearGroup(g) { while (g.children.length) g.remove(g.children[0]); }
+
+    // ---------- BUILD ROOM SHELL ----------
+    function buildShell() {
+      clearGroup(shellGroup);
+      const W = state.roomW, H = state.roomH;
+      const ledCol = kelvinToColor(state.kelvin);
+
+      // Klick-Vinylboden
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(14, 10),
+        new THREE.MeshStandardMaterial({ map: makeVinylTex(state.vinylType), roughness: 0.46, metalness: 0.04 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      shellGroup.add(floor);
+
+      // Back Wall
+      const wall = new THREE.Mesh(
+        new THREE.BoxGeometry(W, H, 0.14),
+        new THREE.MeshStandardMaterial({ color: 0x2a2b30, roughness: 0.9 })
+      );
+      wall.position.set(0, H / 2, -0.07);
+      wall.receiveShadow = true;
+      shellGroup.add(wall);
+
+      // Ceiling
+      const ceil = new THREE.Mesh(
+        new THREE.PlaneGeometry(14, 10),
+        new THREE.MeshStandardMaterial({ color: 0x191a1e, roughness: 0.92 })
+      );
+      ceil.rotation.x = Math.PI / 2;
+      ceil.position.y = H;
+      shellGroup.add(ceil);
+
+      // Konfigurierbare LED-Fußleiste / Zierleiste
+      const bh = state.baseHeight;
+      const bd = state.baseStyle === 'fulya' ? 0.032 : state.baseStyle === 'anatolia' ? 0.026 : 0.02;
+      const baseMat = new THREE.MeshStandardMaterial({ color: state.baseColor, roughness: 0.45 });
+      const baseboard = new THREE.Mesh(new THREE.BoxGeometry(W, bh, bd), baseMat);
+      baseboard.position.set(0, bh / 2, bd / 2);
+      baseboard.receiveShadow = true;
+      shellGroup.add(baseboard);
+
+      if (state.baseStyle === 'fulya') {
+        const step = new THREE.Mesh(new THREE.BoxGeometry(W, bh * 0.45, bd + 0.008), baseMat);
+        step.position.set(0, bh * 0.225, (bd + 0.008) / 2);
+        shellGroup.add(step);
+      }
+      if (state.baseLedOn) {
+        const ledMat = new THREE.MeshStandardMaterial({
+          color: ledCol, emissive: ledCol,
+          emissiveIntensity: 2.3 * state.baseLedInt * state.dim1
+        });
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(W, 0.014, bd + 0.006), ledMat);
+        strip.position.set(0, bh + 0.008, (bd + 0.006) / 2);
+        shellGroup.add(strip);
+
+        const glow = new THREE.PointLight(ledCol, 0.45 * state.baseLedInt * state.dim1, 3.5);
+        glow.position.set(0, bh + 0.1, 0.35);
+        shellGroup.add(glow);
+      }
+
+      buildTrack();
+      applyTimeMode();
+    }
+
+    function buildTrack() {
+      clearGroup(trackGroup);
+      if (!state.trackOn) return;
+      const W = state.roomW, H = state.roomH;
+      const ledCol = kelvinToColor(state.kelvin);
+      const mc = METALS[state.metalFinish];
+      const metalMat = new THREE.MeshStandardMaterial({ color: mc.hex, metalness: mc.metal, roughness: mc.rough });
+      const ledMat = new THREE.MeshStandardMaterial({ color: ledCol, emissive: ledCol, emissiveIntensity: 2.2 * state.dim1 });
+
+      const len = W * 0.86;
+      const ty = H - 0.04, tz = 0.78;
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.046, 0.05), metalMat);
+      rail.position.set(0, ty, tz);
+      trackGroup.add(rail);
+
+      const line = new THREE.Mesh(new THREE.BoxGeometry(len * 0.84, 0.014, 0.028), ledMat);
+      line.position.set(0, ty - 0.024, tz);
+      trackGroup.add(line);
+
+      [-len * 0.34, 0, len * 0.34].forEach((sx, idx) => {
+        if (state.trackType === 'ip65' && idx === 1) {
+          const globe = new THREE.Mesh(
+            new THREE.SphereGeometry(0.085, 22, 22),
+            new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: ledCol, emissiveIntensity: 1.9 * state.dim2 })
+          );
+          globe.position.set(sx, ty - 0.12, tz);
+          trackGroup.add(globe);
+        } else {
+          const spot = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.12, 18), metalMat);
+          spot.position.set(sx, ty - 0.09, tz);
+          spot.rotation.x = 0.42;
+          trackGroup.add(spot);
+        }
+        const sp = new THREE.SpotLight(ledCol, 2.0 * state.dim2, 8.5, Math.PI / 4.8, 0.55);
+        sp.position.set(sx, ty - 0.1, tz);
+        sp.target.position.set(sx, 1.1, 0.05);
+        trackGroup.add(sp, sp.target);
+      });
+    }
+
+    function applyTimeMode() {
+      if (state.timeMode === 'day') {
+        scene.background.set(0x2a2e36); scene.fog.color.set(0x2a2e36);
+        hemi.intensity = 0.85; dir.intensity = 1.05;
+      } else if (state.timeMode === 'dusk') {
+        scene.background.set(0x0d0e12); scene.fog.color.set(0x0d0e12);
+        hemi.intensity = 0.35; dir.intensity = 0.5;
+      } else {
+        scene.background.set(0x050507); scene.fog.color.set(0x050507);
+        hemi.intensity = 0.1; dir.intensity = 0.16;
+      }
+    }
+
+    // ---------- MODULE FACTORY ----------
+    function makeMaterial(hex, type) {
+      if (type === 'wood') return new THREE.MeshStandardMaterial({ map: makeWoodTex(hex, true), roughness: 0.46, metalness: 0.05 });
+      if (type === 'concrete') return new THREE.MeshStandardMaterial({ map: makeConcreteTex(hex), roughness: 0.88 });
+      return new THREE.MeshStandardMaterial({ color: hex, roughness: 0.8, metalness: 0.04 });
+    }
+
+    function buildModuleMesh(item) {
+      clearGroup(item.group);
+      const ledCol = kelvinToColor(state.kelvin);
+      const ledMat = new THREE.MeshStandardMaterial({ color: ledCol, emissive: ledCol, emissiveIntensity: 2.2 * state.dim1 });
+      const mc = METALS[state.metalFinish];
+      const metalMat = new THREE.MeshStandardMaterial({ color: mc.hex, metalness: mc.metal, roughness: mc.rough });
+      const mat = makeMaterial(item.color, item.colorType);
+
+      if (item.type === 'slat_plain' || item.type === 'slat_led') {
+        const w = 1.2, h = 2.55, slatW = 0.072, gap = 0.02;
+        for (let x = -w / 2; x < w / 2 - slatW / 2; x += slatW + gap) {
+          const slat = new THREE.Mesh(new THREE.BoxGeometry(slatW, h, 0.024), mat);
+          slat.position.set(x + slatW / 2, 0, 0.014);
+          slat.castShadow = true; slat.receiveShadow = true;
+          item.group.add(slat);
+        }
+        if (item.ledOn) {
+          [-0.28, 0.28].forEach(lx => {
+            const strip = new THREE.Mesh(new THREE.BoxGeometry(0.022, h - 0.12, 0.028), ledMat);
+            strip.position.set(lx, 0, 0.018);
+            item.group.add(strip);
+          });
+        }
+      } else if (item.type === 'stone') {
+        // Hochaufgelöstes 3D-Felsrelief
+        const back = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.55, 0.03), mat);
+        back.position.z = 0.015;
+        item.group.add(back);
+        const geo = createFineStoneGeometry(1.12, 2.52, 0.032);
+        const rockMat = new THREE.MeshStandardMaterial({
+          color: item.color, roughness: 0.94, metalness: 0.02, flatShading: false
+        });
+        const mesh = new THREE.Mesh(geo, rockMat);
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        item.group.add(mesh);
+        if (item.ledOn) {
+          [-0.57, 0.57].forEach(lx => {
+            const strip = new THREE.Mesh(new THREE.BoxGeometry(0.02, 2.5, 0.02), ledMat);
+            strip.position.set(lx, 0, 0.015);
+            item.group.add(strip);
+          });
+        }
+      } else if (item.type === 'geometrika') {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.85, 0.035), mat);
+        panel.position.z = 0.04;
+        panel.castShadow = true; panel.receiveShadow = true;
+        item.group.add(panel);
+        if (item.ledOn) {
+          const halo = new THREE.Mesh(new THREE.BoxGeometry(1.11, 0.91, 0.012), ledMat);
+          halo.position.z = 0.018;
+          item.group.add(halo);
+        }
+      } else if (item.type === 'arch') {
+        const w = 0.55, h = 1.35;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), mat);
+        body.position.z = 0.035;
+        item.group.add(body);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, 0.04, 24, 1, false, 0, Math.PI), mat);
+        cap.rotation.z = Math.PI / 2; cap.rotation.y = Math.PI / 2;
+        cap.position.set(0, h / 2, 0.035);
+        item.group.add(cap);
+        if (item.ledOn) {
+          const halo = new THREE.Mesh(new THREE.BoxGeometry(w + 0.05, h + 0.02, 0.012), ledMat);
+          halo.position.z = 0.014;
+          item.group.add(halo);
+        }
+      } else if (item.type === 'concrete') {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.55, 0.022), makeMaterial(item.color, 'concrete'));
+        p.position.z = 0.012; p.receiveShadow = true;
+        item.group.add(p);
+      } else if (item.type === 'door') {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.06, 2.18, 0.07), new THREE.MeshStandardMaterial({ color: 0x1e1f23, roughness: 0.4 }));
+        frame.position.z = 0.035;
+        item.group.add(frame);
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.92, 2.1, 0.082), mat);
+        leaf.position.set(0, -0.02, 0.042); leaf.castShadow = true;
+        item.group.add(leaf);
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.85, 12), metalMat);
+        handle.position.set(0.34, -0.02, 0.11);
+        item.group.add(handle);
+      } else if (item.type === 'mirror') {
+        if (item.ledOn) {
+          const halo = new THREE.Mesh(new THREE.RingGeometry(0.52, 0.58, 48), ledMat);
+          halo.position.z = 0.028;
+          item.group.add(halo);
+        }
+        const disc = new THREE.Mesh(
+          new THREE.CircleGeometry(0.52, 48),
+          new THREE.MeshStandardMaterial({ color: 0xd8dce4, metalness: 0.96, roughness: 0.05 })
+        );
+        disc.position.z = 0.038;
+        item.group.add(disc);
+      } else if (item.type === 'tv') {
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.96, 0.035), mat);
+        plate.position.z = 0.045;
+        item.group.add(plate);
+        if (item.ledOn) {
+          const halo = new THREE.Mesh(new THREE.BoxGeometry(1.68, 1.02, 0.012), ledMat);
+          halo.position.z = 0.022;
+          item.group.add(halo);
+        }
+        const screen = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.8, 0.03), new THREE.MeshStandardMaterial({ color: 0x08090c, roughness: 0.16, metalness: 0.65 }));
+        screen.position.z = 0.08;
+        item.group.add(screen);
+      } else if (item.type === 'lowboard') {
+        const lb = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.36, 0.42), makeMaterial(item.color, item.colorType));
+        lb.position.y = 0.18; lb.castShadow = true; lb.receiveShadow = true;
+        item.group.add(lb);
+      } else if (item.type === 'counter') {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.02, 0.68), makeMaterial(item.color, item.colorType));
+        base.position.y = 0.51; base.castShadow = true; base.receiveShadow = true;
+        item.group.add(base);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.05, 0.74), new THREE.MeshStandardMaterial({ color: 0xe6e2da, roughness: 0.32 }));
+        top.position.y = 1.045;
+        item.group.add(top);
+        if (item.ledOn) {
+          const strip = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.02, 0.7), ledMat);
+          strip.position.y = 0.06;
+          item.group.add(strip);
+        }
+      } else if (item.type === 'plant') {
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.44, 22), new THREE.MeshStandardMaterial({ color: 0x26272b, roughness: 0.7 }));
+        pot.position.y = 0.22; pot.castShadow = true;
+        item.group.add(pot);
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e613c, roughness: 0.65 });
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2;
+          const lf = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), leafMat);
+          lf.scale.set(1.25, 0.26, 0.85);
+          lf.position.set(Math.cos(a) * 0.18, 0.62 + (i % 3) * 0.16, Math.sin(a) * 0.18);
+          lf.rotation.set(0.35, a, 0.2);
+          item.group.add(lf);
+        }
+      } else if (item.type === 'cora') {
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.025, 32), metalMat);
+        disc.rotation.x = Math.PI / 2; disc.position.z = 0.065;
+        item.group.add(disc);
+        const halo = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.155, 32), ledMat);
+        halo.position.z = 0.04;
+        item.group.add(halo);
+      } else if (item.type === 'pendant') {
+        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.85, 8), metalMat);
+        cable.position.y = 0.42;
+        item.group.add(cable);
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.6, 16), metalMat);
+        cyl.position.y = -0.3;
+        item.group.add(cyl);
+      }
+      if (selected === item) selBox.setFromObject(item.group);
+    }
+
+    const META = {
+      slat_plain: { label: 'ALTAY Lamellen (ohne LED)', drag: 'wall', color: '#5d3f2b', type: 'wood', led: false, hasLed: true, y: 1.4 },
+      slat_led:   { label: 'ALTAY Lamellen (+ LED)', drag: 'wall', color: '#5d3f2b', type: 'wood', led: true, hasLed: true, y: 1.4 },
+      stone:      { label: '02 | 3D-Fels / Steinoptik', drag: 'wall', color: '#7b6755', type: 'concrete', led: true, hasLed: true, y: 1.4 },
+      geometrika: { label: 'Geometrika 3D-Paneel', drag: 'wall', color: '#3b3e44', type: 'concrete', led: true, hasLed: true, y: 1.45 },
+      arch:       { label: 'Rundbogen-3D Element', drag: 'wall', color: '#94979c', type: 'concrete', led: true, hasLed: true, y: 1.2 },
+      concrete:   { label: 'Betonoptik-Platte', drag: 'wall', color: '#94979c', type: 'concrete', led: false, hasLed: false, y: 1.4 },
+      door:       { label: 'Eingangstür (inkl. Zarge)', drag: 'wall', color: '#2a2d31', type: 'matte', led: false, hasLed: false, y: 1.09 },
+      mirror:     { label: 'LED-Rundspiegel', drag: 'wall', color: '#d8dce4', type: 'matte', led: true, hasLed: true, y: 1.55 },
+      tv:         { label: 'TV-Screen + Trägerplatte', drag: 'wall', color: '#5d3f2b', type: 'wood', led: true, hasLed: true, y: 1.52 },
+      lowboard:   { label: 'Massivholz-Lowboard', drag: 'floor', color: '#6b4730', type: 'wood', led: false, hasLed: false, y: 0, z: 0.34 },
+      counter:    { label: 'Empfangstresen Lobby', drag: 'floor', color: '#2a2d31', type: 'matte', led: true, hasLed: true, y: 0, z: 1.15 },
+      plant:      { label: 'Kunstpflanze Monstera', drag: 'floor', color: '#2e613c', type: 'matte', led: false, hasLed: false, y: 0, z: 0.45 },
+      cora:       { label: 'AZZARDO Sigma Cora 8W', drag: 'wall', color: '#d4af6a', type: 'matte', led: true, hasLed: true, y: 1.7 },
+      pendant:    { label: 'AZZARDO Birma Pendant', drag: 'floor', color: '#d4af6a', type: 'matte', led: false, hasLed: false, y: 1.9, z: 0.78 }
+    };
+
+    function addItem(type, x = 0, y = null, z = null, override = {}) {
+      const m = META[type];
+      const group = new THREE.Group();
+      const item = {
+        id: Math.random().toString(36).slice(2, 8),
+        type, label: m.label, dragMode: m.drag,
+        color: override.color || m.color,
+        colorType: override.colorType || m.type,
+        hasLed: m.hasLed,
+        ledOn: override.ledOn !== undefined ? override.ledOn : m.led,
+        group
+      };
+      group.position.set(x, y !== null ? y : m.y, z !== null ? z : (m.z || 0.02));
+      if (override.sx) group.scale.x = override.sx;
+      if (override.sy) group.scale.y = override.sy;
+      buildModuleMesh(item);
+      items.push(item);
+      itemsGroup.add(group);
+      selectItem(item);
+      updateBOM();
+      return item;
+    }
+
+    function clearItems() {
+      items = [];
+      clearGroup(itemsGroup);
+      selectItem(null);
+    }
+
+    // ---------- SELECTION & INSPECTOR ----------
+    function selectItem(item) {
+      selected = item;
+      const empty = document.getElementById('insp-empty');
+      const ctrl = document.getElementById('insp-controls');
+      if (!item) {
+        selBox.visible = false;
+        empty.style.display = 'block'; ctrl.style.display = 'none';
+        document.getElementById('hud-sel').textContent = 'Keines';
+        return;
+      }
+      selBox.setFromObject(item.group);
+      selBox.visible = true;
+      empty.style.display = 'none'; ctrl.style.display = 'block';
+      document.getElementById('hud-sel').textContent = item.label;
+      document.getElementById('sel-sx').value = item.group.scale.x;
+      document.getElementById('v-sx').textContent = `${Math.round(item.group.scale.x * 100)}%`;
+      document.getElementById('sel-sy').value = item.group.scale.y;
+      document.getElementById('v-sy').textContent = `${Math.round(item.group.scale.y * 100)}%`;
+      const deg = Math.round(item.group.rotation.y * 180 / Math.PI);
+      document.getElementById('sel-ry').value = deg;
+      document.getElementById('v-ry').textContent = `${deg}°`;
+      document.getElementById('sel-led-row').style.display = item.hasLed ? 'flex' : 'none';
+      document.getElementById('sel-led').checked = item.ledOn;
+      document.querySelectorAll('#sel-swatches .swatch').forEach(sw => sw.classList.toggle('active', sw.dataset.hex === item.color));
+    }
+
+    // ---------- RAYCAST DRAG & DROP ----------
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const dragPlaneWall = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.02);
+    const dragPlaneFloor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    let dragging = null;
+
+    function getPointer(e) {
+      const r = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+      pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', e => {
+      getPointer(e);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(itemsGroup.children, true);
+      if (hits.length) {
+        let obj = hits[0].object;
+        while (obj.parent && obj.parent !== itemsGroup) obj = obj.parent;
+        const found = items.find(i => i.group === obj);
+        if (found) {
+          selectItem(found);
+          dragging = found;
+          controls.enabled = false;
+        }
+      } else {
+        selectItem(null);
+      }
+    });
+
+    window.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      getPointer(e);
+      raycaster.setFromCamera(pointer, camera);
+      const pt = new THREE.Vector3();
+      const snap = v => state.snap ? Math.round(v * 20) / 20 : v;
+      if (dragging.dragMode === 'wall') {
+        if (raycaster.ray.intersectPlane(dragPlaneWall, pt)) {
+          dragging.group.position.x = THREE.MathUtils.clamp(snap(pt.x), -state.roomW / 2 + 0.25, state.roomW / 2 - 0.25);
+          dragging.group.position.y = THREE.MathUtils.clamp(snap(pt.y), 0.35, state.roomH - 0.25);
+        }
+      } else {
+        if (raycaster.ray.intersectPlane(dragPlaneFloor, pt)) {
+          dragging.group.position.x = THREE.MathUtils.clamp(snap(pt.x), -state.roomW / 2 + 0.3, state.roomW / 2 - 0.3);
+          dragging.group.position.z = THREE.MathUtils.clamp(snap(pt.z), 0.25, 3.2);
+        }
+      }
+      selBox.setFromObject(dragging.group);
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (dragging) {
+        dragging = null;
+        controls.enabled = true;
+      }
+    });
+
+    // ---------- ROOM PRESETS ----------
+    function loadRoom(name) {
+      clearItems();
+      if (name === 'tv') {
+        state.roomName = 'Wohnzimmer TV'; state.roomW = 5.2; state.vinylType = 'oak_light';
+        buildShell();
+        addItem('slat_led', -1.8, 1.4, 0.02, { color: '#5d3f2b', colorType: 'wood', sx: 1.2 });
+        addItem('stone', 0.0, 1.4, 0.02, { color: '#7b6755', colorType: 'concrete' });
+        addItem('concrete', 1.45, 1.4, 0.02, { color: '#94979c', colorType: 'concrete', sx: 1.25 });
+        addItem('tv', 0.65, 1.52, 0.05, { color: '#5d3f2b', colorType: 'wood' });
+        addItem('lowboard', 0.65, 0, 0.36, { color: '#6b4730', colorType: 'wood' });
+        addItem('plant', -2.15, 0, 0.5);
+      } else if (name === 'lobby') {
+        state.roomName = 'Empfangshalle / Lobby'; state.roomW = 6.0; state.vinylType = 'slate';
+        buildShell();
+        addItem('slat_led', -2.0, 1.4, 0.02, { color: '#2a2d31', colorType: 'matte', sx: 1.4 });
+        addItem('stone', 0, 1.4, 0.02, { color: '#8f8b83', colorType: 'concrete', sx: 1.3 });
+        addItem('slat_plain', 2.0, 1.4, 0.02, { color: '#b68352', colorType: 'wood', sx: 1.4 });
+        addItem('counter', 0, 0, 1.25, { color: '#2a2d31', colorType: 'matte' });
+        addItem('pendant', -0.7, 1.9, 1.25);
+        addItem('pendant', 0.7, 1.9, 1.25);
+        addItem('plant', -2.45, 0, 0.6);
+        addItem('plant', 2.45, 0, 0.6);
+      } else if (name === 'entry') {
+        state.roomName = 'Eingangsbereich & Tür'; state.roomW = 4.6; state.vinylType = 'oak_natural';
+        buildShell();
+        addItem('door', -1.15, 1.09, 0.02, { color: '#2a2d31', colorType: 'matte' });
+        addItem('slat_plain', 0.8, 1.4, 0.02, { color: '#5d3f2b', colorType: 'wood', sx: 1.8 });
+        addItem('mirror', 0.8, 1.55, 0.05);
+        addItem('cora', -0.25, 1.7, 0.05);
+        addItem('cora', 1.85, 1.7, 0.05);
+        addItem('lowboard', 0.8, 0, 0.34, { color: '#2a2d31', colorType: 'matte', sx: 0.7 });
+      } else if (name === 'geometrika') {
+        state.roomName = 'Geometrika 3D-Lounge'; state.roomW = 5.0; state.vinylType = 'slate';
+        buildShell();
+        addItem('geometrika', -1.15, 1.65, 0.02, { color: '#3b3e44', sx: 1.15, sy: 1.15 });
+        addItem('geometrika', -0.2, 1.1, 0.045, { color: '#8f8b83', sx: 0.95, sy: 1.2 });
+        addItem('geometrika', 0.95, 1.55, 0.06, { color: '#2a2d31', sx: 1.2, sy: 0.95 });
+        addItem('geometrika', 1.05, 0.75, 0.035, { color: '#c5cbd1', sx: 0.9, sy: 0.7 });
+        addItem('plant', -2.05, 0, 0.5);
+      }
+      document.getElementById('hud-room').textContent = state.roomName;
+      document.getElementById('room-w').value = state.roomW;
+      document.getElementById('v-rw').textContent = `${state.roomW.toFixed(2).replace('.', ',')} m`;
+      document.getElementById('vinyl-type').value = state.vinylType;
+      selectItem(null);
+      updateBOM();
+    }
+
+    // ---------- LIVE BOM ----------
+    function updateBOM() {
+      const counts = {};
+      items.forEach(i => {
+        const key = `${i.label}|${i.ledOn ? 'LED' : 'Ohne LED'}`;
+        counts[key] = (counts[key] || 0) + 1;
+      });
+      const rows = [
+        { name: 'Klick-Vinylboden', spec: document.getElementById('vinyl-type').selectedOptions[0].text, qty: `${(state.roomW * 3.5).toFixed(1)} m²` },
+        { name: 'LED-Fußleiste', spec: `${state.baseStyle.toUpperCase()} · ${Math.round(state.baseHeight*1000)} mm`, qty: `${state.roomW.toFixed(1)} lfm` },
+        ...(state.trackOn ? [{ name: state.trackType === 'ip65' ? 'AZZARDO Track IP65' : 'AZZARDO Sigma 48V', spec: `${state.metalFinish.toUpperCase()} · ${state.kelvin} K`, qty: `${(state.roomW * 0.86).toFixed(1)} m` }] : [])
+      ];
+      Object.entries(counts).forEach(([k, q]) => {
+        const [name, spec] = k.split('|');
+        rows.push({ name, spec, qty: `${q}×` });
+      });
+      document.getElementById('bom-list').innerHTML = rows.map(r =>
+        `<div class="bom-item"><div><span>${r.name}</span><small>${r.spec}</small></div><span class="qty">${r.qty}</span></div>`
+      ).join('');
+      window._bomText = rows.map(r => `- ${r.name} (${r.spec}): ${r.qty}`).join('\n');
+    }
+
+    // ---------- UI INIT ----------
+    const swWrap = document.getElementById('sel-swatches');
+    ALTAY_COLORS.forEach(c => {
+      const d = document.createElement('div');
+      d.className = 'swatch'; d.title = c.name; d.style.background = c.hex; d.dataset.hex = c.hex;
+      d.addEventListener('click', () => {
+        if (!selected) return;
+        selected.color = c.hex; selected.colorType = c.type;
+        buildModuleMesh(selected);
+        document.querySelectorAll('#sel-swatches .swatch').forEach(s => s.classList.toggle('active', s === d));
+      });
+      swWrap.appendChild(d);
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(x => x.classList.remove('active'));
+      document.querySelectorAll('.pane').forEach(x => x.classList.remove('active'));
+      b.classList.add('active'); document.getElementById('tab-' + b.dataset.tab).classList.add('active');
+    }));
+
+    document.querySelectorAll('#room-presets button').forEach(b => b.addEventListener('click', () => loadRoom(b.dataset.room)));
+    document.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => addItem(b.dataset.add)));
+
+    document.querySelectorAll('#time-modes button').forEach(b => b.addEventListener('click', () => {
+      state.timeMode = b.dataset.mode;
+      document.querySelectorAll('#time-modes button').forEach(x => x.classList.remove('active'));
+      b.classList.add('active'); applyTimeMode();
+    }));
+
+    document.getElementById('btn-snap').addEventListener('click', e => {
+      state.snap = !state.snap; e.target.classList.toggle('active', state.snap);
+      e.target.textContent = state.snap ? 'Snap ON' : 'Snap OFF';
+    });
+    document.getElementById('btn-reset-cam').addEventListener('click', () => {
+      camera.position.set(2.9, 1.9, 5.6); controls.target.set(0, 1.25, 0); controls.update();
+    });
+
+    // Shell bindings
+    const bShell = (id, fn) => document.getElementById(id).addEventListener('input', e => { fn(e.target); buildShell(); updateBOM(); });
+    bShell('room-w', el => { state.roomW = parseFloat(el.value); document.getElementById('v-rw').textContent = `${state.roomW.toFixed(2).replace('.', ',')} m`; });
+    bShell('room-h', el => { state.roomH = parseFloat(el.value); document.getElementById('v-rh').textContent = `${state.roomH.toFixed(2).replace('.', ',')} m`; });
+    bShell('vinyl-type', el => { state.vinylType = el.value; });
+    bShell('base-style', el => { state.baseStyle = el.value; });
+    bShell('base-color', el => { state.baseColor = el.value; });
+    bShell('base-height', el => { state.baseHeight = parseInt(el.value) / 1000; document.getElementById('v-bh').textContent = `${el.value} mm`; });
+    bShell('base-led-on', el => { state.baseLedOn = el.checked; });
+    bShell('base-led-int', el => { state.baseLedInt = el.value / 100; document.getElementById('v-bi').textContent = `${el.value}%`; });
+    bShell('track-on', el => { state.trackOn = el.checked; });
+    bShell('track-type', el => { state.trackType = el.value; });
+    bShell('metal-finish', el => { state.metalFinish = el.value; items.forEach(buildModuleMesh); });
+    bShell('kelvin', el => {
+      state.kelvin = parseInt(el.value);
+      document.getElementById('v-kelvin').textContent = `${state.kelvin} K`;
+      document.getElementById('hud-light').textContent = `${state.kelvin} K`;
+      items.forEach(buildModuleMesh);
+    });
+    bShell('dim1', el => { state.dim1 = el.value / 100; document.getElementById('v-d1').textContent = `${el.value}%`; items.forEach(buildModuleMesh); });
+    bShell('dim2', el => { state.dim2 = el.value / 100; document.getElementById('v-d2').textContent = `${el.value}%`; });
+
+    // Inspector bindings
+    document.getElementById('sel-sx').addEventListener('input', e => {
+      if (!selected) return; selected.group.scale.x = parseFloat(e.target.value);
+      document.getElementById('v-sx').textContent = `${Math.round(selected.group.scale.x * 100)}%`;
+      selBox.setFromObject(selected.group);
+    });
+    document.getElementById('sel-sy').addEventListener('input', e => {
+      if (!selected) return; selected.group.scale.y = parseFloat(e.target.value);
+      document.getElementById('v-sy').textContent = `${Math.round(selected.group.scale.y * 100)}%`;
+      selBox.setFromObject(selected.group);
+    });
+    document.getElementById('sel-ry').addEventListener('input', e => {
+      if (!selected) return; selected.group.rotation.y = parseFloat(e.target.value) * Math.PI / 180;
+      document.getElementById('v-ry').textContent = `${e.target.value}°`;
+      selBox.setFromObject(selected.group);
+    });
+    document.getElementById('sel-led').addEventListener('change', e => {
+      if (!selected) return; selected.ledOn = e.target.checked; buildModuleMesh(selected); updateBOM();
+    });
+    document.getElementById('btn-dup').addEventListener('click', () => {
+      if (!selected) return;
+      addItem(selected.type, selected.group.position.x + 0.35, selected.group.position.y, selected.group.position.z, {
+        color: selected.color, colorType: selected.colorType, ledOn: selected.ledOn, sx: selected.group.scale.x, sy: selected.group.scale.y
+      });
+    });
+    document.getElementById('btn-del').addEventListener('click', () => {
+      if (!selected) return;
+      itemsGroup.remove(selected.group);
+      items = items.filter(i => i !== selected);
+      selectItem(null); updateBOM();
+    });
+
+    document.getElementById('btn-copy').addEventListener('click', () => {
+      navigator.clipboard?.writeText(`DOUXARDÉ × AZZARDO – Stückliste (${state.roomName})\n${window._bomText}`);
+      const t = document.getElementById('toast'); t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2000);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = wrap.clientWidth / wrap.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    });
+
+    loadRoom('tv');
+    (function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    })();
+  </script>
+</body>
+</html>
